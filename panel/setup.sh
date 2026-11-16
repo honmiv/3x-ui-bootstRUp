@@ -328,6 +328,8 @@ load_messages() {
     MSG_SSL_SUCCESS="HTTPS certificate is active in %d sec."
     MSG_PANEL_USER_CONFIGURING="Configuring panel user."
     MSG_PANEL_USER_READY="Panel user configured."
+    MSG_PANEL_USER_ERR="Failed to configure panel user credentials."
+    MSG_PANEL_LOGIN_ERR="Failed to authenticate with panel credentials."
     MSG_INBOUND_ADDING="Adding inbound: %s."
     MSG_INBOUND_ERR="Failed to add inbound to 3x-UI panel."
     MSG_CLIENT_ADDING="Adding VPN client."
@@ -763,11 +765,12 @@ start_caddy() {
 source "${SCRIPT_DIR}/wait_for_ssl.sh"
 
 panel_login() {
-    local enc_user enc_pass
+    local enc_user enc_pass out_file
     enc_user=$(url_encode "$1")
     enc_pass=$(url_encode "$2")
+    out_file="${3:-/dev/null}"
 
-    panel_api_request "login" "/dev/null" \
+    panel_api_request "login" "$out_file" \
         -H 'content-type: application/x-www-form-urlencoded; charset=UTF-8' \
         -H "x-csrf-token: ${CSRF_TOKEN:-}" \
         --data-raw "username=${enc_user}&password=${enc_pass}"
@@ -794,17 +797,30 @@ configure_panel_user() {
     panel_api_request "" "./working/index.html"
     CSRF_TOKEN=$(get_csrf_token ./working/index.html)
 
-    panel_login "admin" "admin"
+    panel_login "admin" "admin" "./working/login_initial.json"
 
     fetch_panel_page "./working/panel.html"
     CSRF_TOKEN=$(get_csrf_token ./working/panel.html)
 
-    panel_api_request "panel/api/setting/updateUser" "/dev/null" \
+    panel_api_request "panel/api/setting/updateUser" "./working/update_user.json" \
         -H 'content-type: application/x-www-form-urlencoded; charset=UTF-8' \
         -H "x-csrf-token: ${CSRF_TOKEN}" \
         --data-raw "oldUsername=${enc_old_user}&oldPassword=${enc_old_pass}&newUsername=${enc_new_user}&newPassword=${enc_new_pass}"
 
-    panel_login "$USERNAME" "$USER_PASSWORD"
+    if ! grep -q '"success":true' ./working/update_user.json; then
+        warn "Failed to update panel user credentials. Response details:"
+        cat ./working/update_user.json 2>/dev/null || true
+        echo
+        die "${MSG_PANEL_USER_ERR}"
+    fi
+
+    panel_login "$USERNAME" "$USER_PASSWORD" "./working/login_configured.json"
+    if ! grep -q '"success":true' ./working/login_configured.json; then
+        warn "Failed to authenticate with new panel user credentials. Response details:"
+        cat ./working/login_configured.json 2>/dev/null || true
+        echo
+        die "${MSG_PANEL_LOGIN_ERR}"
+    fi
 
     fetch_panel_page "./working/panel.html"
     CSRF_TOKEN=$(get_csrf_token ./working/panel.html)
@@ -824,7 +840,12 @@ add_inbound() {
         -H "x-csrf-token: ${CSRF_TOKEN}" \
         --data-raw "$payload"
 
-    grep -q '"success":true' ./working/add-inbound-response.json || die "$MSG_INBOUND_ERR"
+    if ! grep -q '"success":true' ./working/add-inbound-response.json; then
+        warn "Failed to add inbound: $config_name. Response details:"
+        cat ./working/add-inbound-response.json 2>/dev/null || true
+        echo
+        die "$MSG_INBOUND_ERR"
+    fi
 }
 
 add_client() {
@@ -847,7 +868,12 @@ add_client() {
         -H "x-csrf-token: ${CSRF_TOKEN}" \
         --data-raw "${client_payload}"
 
-    grep -q '"success":true' ./working/add-client-response.json || die "$MSG_CLIENT_ERR"
+    if ! grep -q '"success":true' ./working/add-client-response.json; then
+        warn "Failed to add VPN client: $email. Response details:"
+        cat ./working/add-client-response.json 2>/dev/null || true
+        echo
+        die "$MSG_CLIENT_ERR"
+    fi
     success "$MSG_CLIENT_READY"
 }
 

@@ -788,38 +788,47 @@ fetch_panel_page() {
 configure_panel_user() {
     info "$MSG_PANEL_USER_CONFIGURING"
 
-    local enc_old_user enc_old_pass enc_new_user enc_new_pass
-    enc_old_user=$(url_encode "admin")
-    enc_old_pass=$(url_encode "admin")
-    enc_new_user=$(url_encode "$USERNAME")
-    enc_new_pass=$(url_encode "$USER_PASSWORD")
+    # In 3x-ui 3.11.0+, fresh databases generate a random initial username and password
+    # instead of admin/admin. Use the CLI tool inside container to set desired credentials directly,
+    # ensuring compatibility with both older (e.g. 3.6-3.8) and newer (3.11+) releases.
+    panel_exec /app/x-ui setting -username "$USERNAME" -password "$USER_PASSWORD" >/dev/null 2>&1 || true
 
     panel_api_request "" "./working/index.html"
     CSRF_TOKEN=$(get_csrf_token ./working/index.html)
 
-    panel_login "admin" "admin" "./working/login_initial.json"
-
-    fetch_panel_page "./working/panel.html"
-    CSRF_TOKEN=$(get_csrf_token ./working/panel.html)
-
-    panel_api_request "panel/api/setting/updateUser" "./working/update_user.json" \
-        -H 'content-type: application/x-www-form-urlencoded; charset=UTF-8' \
-        -H "x-csrf-token: ${CSRF_TOKEN}" \
-        --data-raw "oldUsername=${enc_old_user}&oldPassword=${enc_old_pass}&newUsername=${enc_new_user}&newPassword=${enc_new_pass}"
-
-    if ! grep -q '"success":true' ./working/update_user.json; then
-        warn "Failed to update panel user credentials. Response details:"
-        cat ./working/update_user.json 2>/dev/null || true
-        echo
-        die "${MSG_PANEL_USER_ERR}"
-    fi
-
     panel_login "$USERNAME" "$USER_PASSWORD" "./working/login_configured.json"
+
     if ! grep -q '"success":true' ./working/login_configured.json; then
-        warn "Failed to authenticate with new panel user credentials. Response details:"
-        cat ./working/login_configured.json 2>/dev/null || true
-        echo
-        die "${MSG_PANEL_LOGIN_ERR}"
+        local enc_old_user enc_old_pass enc_new_user enc_new_pass
+        enc_old_user=$(url_encode "admin")
+        enc_old_pass=$(url_encode "admin")
+        enc_new_user=$(url_encode "$USERNAME")
+        enc_new_pass=$(url_encode "$USER_PASSWORD")
+
+        panel_login "admin" "admin" "./working/login_initial.json"
+
+        fetch_panel_page "./working/panel.html"
+        CSRF_TOKEN=$(get_csrf_token ./working/panel.html)
+
+        panel_api_request "panel/api/setting/updateUser" "./working/update_user.json" \
+            -H 'content-type: application/x-www-form-urlencoded; charset=UTF-8' \
+            -H "x-csrf-token: ${CSRF_TOKEN}" \
+            --data-raw "oldUsername=${enc_old_user}&oldPassword=${enc_old_pass}&newUsername=${enc_new_user}&newPassword=${enc_new_pass}"
+
+        if ! grep -q '"success":true' ./working/update_user.json; then
+            warn "Failed to update panel user credentials. Response details:"
+            cat ./working/update_user.json 2>/dev/null || true
+            echo
+            die "${MSG_PANEL_USER_ERR}"
+        fi
+
+        panel_login "$USERNAME" "$USER_PASSWORD" "./working/login_configured.json"
+        if ! grep -q '"success":true' ./working/login_configured.json; then
+            warn "Failed to authenticate with new panel user credentials. Response details:"
+            cat ./working/login_configured.json 2>/dev/null || true
+            echo
+            die "${MSG_PANEL_LOGIN_ERR}"
+        fi
     fi
 
     fetch_panel_page "./working/panel.html"

@@ -43,7 +43,7 @@ async def test_freedom_deployment() -> bool:
         "domain": DOMAIN,
         "xui_username": "admin",
         "xui_password": "FreedomAdminPassword123!",
-        "xui_version": "3.6.0",
+        "xui_version": "3.11.0",
         "sub_secret": "freedom_test_secret_phrase",
         "freedom_client_name": "local-proxy-node-client",
         "client_xhttp_list": "local-proxy-node-client",

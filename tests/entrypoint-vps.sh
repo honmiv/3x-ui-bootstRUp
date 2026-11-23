@@ -7,7 +7,7 @@ ssh-keygen -A >/dev/null 2>&1 || true
 /usr/sbin/sshd
 
 # Clean up any leftover docker PID
-rm -f /var/run/docker.pid /var/run/docker.sock
+rm -f /var/run/docker.pid /var/run/docker.sock /run/containerd/containerd.pid /run/containerd/containerd.sock /var/run/containerd/containerd.pid /var/run/containerd/containerd.sock 2>/dev/null || true
 
 # Start dockerd in background
 echo "[TEST-VPS] Starting Docker daemon..."

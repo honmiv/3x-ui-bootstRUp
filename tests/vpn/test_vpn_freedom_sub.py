@@ -69,7 +69,7 @@ async def test_freedom_sub_vpn() -> bool:
         "sub_secret": "freedom_sub_secret_key",
         "client_tcp_list": "client-freedom-tcp",
         "client_xhttp_list": "client-freedom-xhttp",
-        "xui_version": "3.6.0",
+        "xui_version": "3.11.0",
 
         # Subscription Server (Stage 2)
         "sub_vps_host": "127.0.0.1",

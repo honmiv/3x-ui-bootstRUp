@@ -50,7 +50,7 @@ async def test_cascade_deployment() -> bool:
         "freedom_xui_password": "FreedomAdminPassword123!",
         "freedom_sub_secret": "freedom_cascade_secret_key",
         "freedom_client_name": "local-proxy-node-client",
-        "freedom_xui_version": "3.6.0",
+        "freedom_xui_version": "3.11.0",
 
         "proxy_host": PROXY_DOMAIN,
         "proxy_host_for_ssh": "127.0.0.1",
@@ -62,7 +62,7 @@ async def test_cascade_deployment() -> bool:
         "proxy_sub_secret": "proxy_cascade_secret_key",
         "proxy_client_tcp_list": "cascade-user-tcp",
         "proxy_client_xhttp_list": "cascade-user-xhttp",
-        "proxy_xui_version": "3.6.0",
+        "proxy_xui_version": "3.11.0",
 
         "bundle_source_dir": prepare_test_repo("panel"),
     }

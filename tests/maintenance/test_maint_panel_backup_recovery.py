@@ -57,7 +57,7 @@ async def test_panel_backup_and_recovery() -> bool:
         "domain": ORIGIN_DOMAIN,
         "xui_username": ADMIN_USER,
         "xui_password": ADMIN_PASS,
-        "xui_version": "3.6.0",
+        "xui_version": "3.11.0",
         "sub_secret": SUB_SECRET,
         "freedom_client_name": "client-backup-test",
         "client_tcp_list": "client-backup-test",

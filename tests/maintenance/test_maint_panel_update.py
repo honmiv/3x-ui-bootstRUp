@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Test: Maintenance - Panel 3X-UI Version Update (deploy_mode: update_3xui)
-1. Deploys a panel on vps-maint-panel (version: 3.6.0)
-2. Tags a local test target image (3.6.1-test) inside test container
-3. Executes update_3xui mode to version 3.6.1-test
+1. Deploys a panel on vps-maint-panel (version: 3.11.0)
+2. Tags a local test target image (3.11.1-test) inside test container
+3. Executes update_3xui mode to version 3.11.1-test
 4. Verifies pre-update backup was downloaded to ./backups_panel/
 5. Verifies compose file on remote was updated and 3xui container uses new image
 6. Verifies 3x-ui panel remains accessible
@@ -36,15 +36,15 @@ DOMAIN = "maint-panel.test"
 SUB_SECRET = "maint_update_secret"
 ADMIN_USER = "admin"
 ADMIN_PASS = "MaintUpdatePassword123!"
-INITIAL_VERSION = "3.6.0"
-TARGET_VERSION = "3.6.1-test"
+INITIAL_VERSION = "3.11.0"
+TARGET_VERSION = "3.11.1-test"
 
 
 async def test_panel_update() -> bool:
     ensure_test_containers_running(CONTAINER)
 
     # -------------------------------------------------------------------------
-    # Step 1: Initial deployment with version 3.6.0
+    # Step 1: Initial deployment with version 3.11.0
     # -------------------------------------------------------------------------
     log("=== STEP 1: Deploying panel on vps-maint-panel ===", "info")
     init_config = {

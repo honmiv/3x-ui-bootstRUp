@@ -62,7 +62,7 @@ async def ensure_foreign_node_deployed() -> str:
         "domain": FOREIGN_DOMAIN,
         "xui_username": "admin",
         "xui_password": "ForeignAdminPassword123!",
-        "xui_version": "3.6.0",
+        "xui_version": "3.11.0",
         "sub_secret": FOREIGN_SUB_SECRET,
         "freedom_client_name": "freedom-direct",
         "client_tcp_list": "freedom-direct",

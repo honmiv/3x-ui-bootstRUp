@@ -100,7 +100,7 @@
   - Оверрайд `tests/overrides/panel/build_sub_and_connect_urls.sh` опрашивает подписку напрямую с локального порта `XUI_SUB_PORT` контейнера `3xui` (`http://127.0.0.1:${XUI_SUB_PORT}/...`), что исключает зависимость от DNS хоста.
 
 ### 6. Кэширование образов Docker для ускорения
-- **Особенность**: Для того чтобы тесты не скачивали гигабайты образов из интернета при каждом запуске, хост однократно скачивает/собирает образы (`ghcr.io/honmiv/caddy-l4:latest`, `ghcr.io/mhsanaei/3x-ui:3.6.0`, `nginx:1.27-alpine`, `python:3.12-alpine`, `ghcr.io/xtls/xray-core:latest`) и сохраняет их в `tests/.cache/*.tar`.
+- **Особенность**: Для того чтобы тесты не скачивали гигабайты образов из интернета при каждом запуске, хост однократно скачивает/собирает образы (`ghcr.io/honmiv/caddy-l4:latest`, `ghcr.io/mhsanaei/3x-ui:3.11.0`, `nginx:1.27-alpine`, `python:3.12-alpine`, `ghcr.io/xtls/xray-core:latest`) и сохраняет их в `tests/.cache/*.tar`.
 - Скрипт `entrypoint-vps.sh` монтирует этот каталог в `/var/cache/docker-preload` и выполняет `docker load` при первом старте контейнера VPS.
 
 ---

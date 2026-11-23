@@ -62,7 +62,7 @@ async def test_panel_restart() -> bool:
         "domain": DOMAIN,
         "xui_username": ADMIN_USER,
         "xui_password": ADMIN_PASS,
-        "xui_version": "3.6.0",
+        "xui_version": "3.11.0",
         "sub_secret": SUB_SECRET,
         "freedom_client_name": "client-restart-test",
         "client_tcp_list": "client-restart-test",

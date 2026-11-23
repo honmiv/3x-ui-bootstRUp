@@ -107,9 +107,9 @@ def ensure_caddy_l4_cached():
     # 2. 3x-ui
     xui_tar = os.path.join(cache_dir, "3xui.tar")
     if not (os.path.exists(xui_tar) and os.path.getsize(xui_tar) > 1024):
-        log("Pulling and caching 3x-ui 3.6.0...", "info")
-        subprocess.run(["docker", "pull", "ghcr.io/mhsanaei/3x-ui:3.6.0"], capture_output=True)
-        subprocess.run(["docker", "save", "ghcr.io/mhsanaei/3x-ui:3.6.0", "-o", xui_tar], capture_output=True)
+        log("Pulling and caching 3x-ui 3.11.0...", "info")
+        subprocess.run(["docker", "pull", "ghcr.io/mhsanaei/3x-ui:3.11.0"], capture_output=True)
+        subprocess.run(["docker", "save", "ghcr.io/mhsanaei/3x-ui:3.11.0", "-o", xui_tar], capture_output=True)
 
     # 3. nginx-decoy
     nginx_tar = os.path.join(cache_dir, "nginx.tar")

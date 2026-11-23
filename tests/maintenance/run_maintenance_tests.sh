@@ -105,6 +105,9 @@ case "$TARGET" in
     restart|restart_panel)
         TEST_FILE="$MAINT_DIR/test_maint_panel_restart.py"
         ;;
+    reboot|reboot_panel|compose_down_up)
+        TEST_FILE="$MAINT_DIR/test_maint_panel_reboot.py"
+        ;;
     sub|sub_server|sub_ops)
         TEST_FILE="$MAINT_DIR/test_maint_sub_server.py"
         ;;

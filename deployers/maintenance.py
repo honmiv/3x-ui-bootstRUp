@@ -485,6 +485,12 @@ async def deploy_restart(
                 "docker rm 3xui caddy nginx-decoy 2>/dev/null || true\n"
                 + LEGACY_TEMPLATES_SYMLINK_CMD +
                 "docker compose -f \"$COMPOSE_FILE\" --project-directory . up -d\n"
+                "if [ -f \"./working/geodata/geoip-hydraponique.dat\" ]; then\n"
+                "  docker cp \"./working/geodata/geoip-hydraponique.dat\" 3xui:/app/bin/geoip-hydraponique.dat 2>/dev/null || true\n"
+                "fi\n"
+                "if [ -f \"./working/geodata/geosite-hydraponique.dat\" ]; then\n"
+                "  docker cp \"./working/geodata/geosite-hydraponique.dat\" 3xui:/app/bin/geosite-hydraponique.dat 2>/dev/null || true\n"
+                "fi\n"
             )
             rc, out = await deployer.exec_command(f"bash -c {shlex.quote(remote_script)}", lambda m: log(m, "info"))
             if rc != 0:

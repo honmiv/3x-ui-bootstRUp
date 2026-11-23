@@ -257,7 +257,7 @@ reset_working_dir() {
     if [[ -f "$DOCKER_COMPOSE_FILE" ]]; then
         compose down 2>/dev/null || true
     fi
-    rm -rf ./working && mkdir -p ./working
+    rm -rf ./working && mkdir -p ./working/geodata
     success "$MSG_WORKDIR_READY"
 }
 

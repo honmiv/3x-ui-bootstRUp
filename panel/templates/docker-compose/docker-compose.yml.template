@@ -3,8 +3,10 @@ services:
     image: 'ghcr.io/mhsanaei/3x-ui:{{XUI_VERSION}}'
     container_name: 3xui
     restart: unless-stopped
+    entrypoint: ["sh", "-c", "cp -u /app/geodata/*.dat /app/bin/ 2>/dev/null || cp /app/geodata/*.dat /app/bin/ 2>/dev/null || true; exec /app/DockerEntrypoint.sh"]
     volumes:
       - ./working/3x-ui/db/:/etc/x-ui/
+      - ./working/geodata:/app/geodata
     environment:
       XRAY_VMESS_AEAD_FORCED: "false"
       XUI_ENABLE_FAIL2BAN: "true"

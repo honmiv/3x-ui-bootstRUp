@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-11-23 #2]
+- Исправление потери кастомных геобаз Hydraponique (geoip/geosite) при пересоздании контейнеров:
+  - Автоматическое монтирование `./working/geodata` и копирование `.dat` файлов в `/app/bin/` через entrypoint в `docker-compose.yml` при старте контейнера
+  - Предотвращение падения ядра Xray (`exit status 23`, `stat /app/bin/geosite-hydraponique.dat: no such file or directory`) после ручного `docker compose down && docker compose up -d` или перезагрузки сервера
+  - Добавлен страховочный механизм копирования геобаз в скрипты обслуживания `restart_panel` и `panel_recover.sh`
+
 ## [2026-11-23]
 - Поддержка 3X-UI версии 3.11.0+:
   - Первоначальная настройка учётных данных администратора через встроенный CLI (`x-ui setting`) вместо веб-API для совместимости со случайными паролями на чистой БД в 3.11.0+

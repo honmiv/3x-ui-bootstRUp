@@ -78,6 +78,8 @@ def main():
         tests_to_run = [t for t in all_tests if "update" in t]
     elif target in ["restart", "restart_panel"]:
         tests_to_run = [t for t in all_tests if "restart" in t]
+    elif target in ["reboot", "reboot_panel", "compose_down_up"]:
+        tests_to_run = [t for t in all_tests if "reboot" in t]
     elif target in ["sub", "sub_server"]:
         tests_to_run = [t for t in all_tests if "sub_server" in t]
     else:

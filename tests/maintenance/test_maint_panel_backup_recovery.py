@@ -11,6 +11,7 @@ Test: Maintenance - Panel Backup & Recovery (deploy_mode: backup, recovery)
 import asyncio
 import hashlib
 import os
+import subprocess
 import sys
 import tarfile
 
@@ -119,11 +120,15 @@ async def test_panel_backup_and_recovery() -> bool:
         has_db = any("3x-ui/db/x-ui.db" in n for n in names)
         has_caddy = any("caddy/Caddyfile" in n for n in names)
         has_compose = any("docker-compose.yml" in n for n in names)
+        has_geodata = any("geodata/geosite-hydraponique.dat" in n for n in names)
 
-    if not (has_db and has_caddy and has_compose):
-        log(f"Archive missing critical files! (db={has_db}, caddy={has_caddy}, compose={has_compose})", "error")
+    if not (has_db and has_caddy and has_compose and has_geodata):
+        log(
+            f"Archive missing critical files! (db={has_db}, caddy={has_caddy}, compose={has_compose}, geodata={has_geodata})",
+            "error",
+        )
         return False
-    log("Backup archive structure verified: contains database, Caddyfile and compose file.", "success")
+    log("Backup archive structure verified: contains database, Caddyfile, compose file and geodata.", "success")
 
     # -------------------------------------------------------------------------
     # Step 3: Run recovery mode onto target container with domain rewrite
@@ -155,6 +160,15 @@ async def test_panel_backup_and_recovery() -> bool:
 
         if not check_inner_containers_running(TARGET_CONTAINER, ["3xui", "caddy", "nginx-decoy"]):
             return False
+
+        xray_rec = subprocess.run(
+            ["docker", "exec", TARGET_CONTAINER, "docker", "exec", "3xui", "pgrep", "-f", "xray"],
+            capture_output=True, text=True
+        )
+        if xray_rec.returncode != 0 or not xray_rec.stdout.strip():
+            log("Xray process NOT running inside restored 3xui container!", "error")
+            return False
+        log("Restored Xray core is running cleanly!", "success")
 
         # Verify panel is accessible under new domain
         rec_panel_html = fetch_panel_html(TARGET_CONTAINER, f"https://{TARGET_DOMAIN}/{web_base_path}/")

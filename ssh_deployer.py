@@ -192,6 +192,13 @@ LEGACY_TEMPLATES_SYMLINK_CMD = _read_remote_script("legacy_templates_symlink.sh"
 LEGACY_COMPOSE_REWRITE_CMD = _read_remote_script("legacy_compose_rewrite.sh")
 
 
+# [MIGRATION PHASE: geodata-persistence]
+# Migrates legacy working/docker-compose/docker-compose.yml (adds entrypoint +
+# ./working/geodata:/app/geodata mount) and rescues/downloads Hydraponique .dat
+# files into ./working/geodata/. Remove once legacy servers are updated.
+MIGRATION_GEODATA_COMPOSE_CMD = _read_remote_script("migration_geodata_compose.sh")
+
+
 # Runs on the recovered VPS AFTER `docker compose up -d`. Rewrites the domain
 # inside the running 3x-UI panel through its HTTP API (CSRF + cookie auth,
 # docker exec + curl + jq), so no SQLite access is needed. Replaces serverName /
@@ -264,6 +271,7 @@ async def _perform_remote_backup(
             "  [ -d \"working/docker-compose\" ] && cp -r working/docker-compose /tmp/backup_stage/docker-compose || true\n"
             "  [ -d \"working/nginx-decoy\" ] && cp -r working/nginx-decoy /tmp/backup_stage/nginx-decoy || true\n"
             "  [ -d \"working/caddy\" ] && cp -r working/caddy /tmp/backup_stage/caddy || true\n"
+            "  [ -d \"working/geodata\" ] && cp -r working/geodata /tmp/backup_stage/geodata || true\n"
             "fi\n"
             "tar -czf /tmp/server_backup.tar.gz -C /tmp/backup_stage .\n"
             "rm -rf /tmp/backup_stage\n"

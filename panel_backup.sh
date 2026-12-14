@@ -21,3 +21,7 @@ fi
 if [[ -d "working/caddy" ]]; then
   cp -r working/caddy "$backup_dir/caddy"
 fi
+
+if [[ -d "working/geodata" ]]; then
+  cp -r working/geodata "$backup_dir/geodata"
+fi

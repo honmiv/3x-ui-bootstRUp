@@ -14,5 +14,6 @@ if exist "%SCRIPT_DIR%working\3x-ui" xcopy /e /i /q /y "%SCRIPT_DIR%working\3x-u
 if exist "%SCRIPT_DIR%working\docker-compose" xcopy /e /i /q /y "%SCRIPT_DIR%working\docker-compose" "%BACKUP_DIR%\docker-compose" >nul
 if exist "%SCRIPT_DIR%working\nginx-decoy" xcopy /e /i /q /y "%SCRIPT_DIR%working\nginx-decoy" "%BACKUP_DIR%\nginx-decoy" >nul
 if exist "%SCRIPT_DIR%working\caddy" xcopy /e /i /q /y "%SCRIPT_DIR%working\caddy" "%BACKUP_DIR%\caddy" >nul
+if exist "%SCRIPT_DIR%working\geodata" xcopy /e /i /q /y "%SCRIPT_DIR%working\geodata" "%BACKUP_DIR%\geodata" >nul
 
 endlocal

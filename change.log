@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026-12-14]
+- Автоматическая миграция уже задеплоенных старых панелей при обновлении (`update_3xui`), перезапуске (`restart_panel`) и восстановлении (`recovery` / `panel_recover.sh`):
+  - `[MIGRATION PHASE: geodata-persistence]` При обновлении/перезапуске/восстановлении автоматически проверяется наличие `geoip-hydraponique.dat` и `geosite-hydraponique.dat` в `./working/geodata/` (при отсутствии файлы переносятся из текущего контейнера `3xui:/app/bin/` или скачиваются заново)
+  - Существующий на сервере `working/docker-compose/docker-compose.yml` автоматически мигрируется с добавлением `entrypoint`, тома `./working/geodata:/app/geodata` и `XRAY_LOCATION_ASSET` (с валидацией через `docker compose config`) перед пересозданием контейнера `3xui`
+  - Добавлено сохранение директории `working/geodata` в бэкапы панели (`panel_backup.*` и удалённый бэкап)
+  - Добавлены unit-тесты миграции (`test_migration_geodata_compose.py`) и проверка миграции старых серверов в `test_maint_panel_update.py` / `test_maint_panel_backup_recovery.py`
+
 ## [2026-11-23 #2]
 - Исправление потери кастомных геобаз Hydraponique (geoip/geosite) при пересоздании контейнеров:
   - Автоматическое монтирование `./working/geodata` и копирование `.dat` файлов в `/app/bin/` через entrypoint в `docker-compose.yml` при старте контейнера

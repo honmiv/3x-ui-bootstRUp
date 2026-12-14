@@ -412,3 +412,24 @@ panel/static/modules/
 - Не вводить MockTransport/RemoteTransport — Docker-VPS-интеграция уже покрывает тестируемость транспорта.
 - Не вводить services/-слой между HTTP и бизнес-логикой — один entry point, нет нескольких потребителей.
 - Не мигрировать `subs.yml`→`nodes.json` тут (уже сделано в AGENTS.md TODO #2).
+
+---
+
+## Migration Phase: `geodata-persistence` (временный код обратной совместимости)
+
+Все временные куски кода, добавленные для автоматической миграции старых серверов (задеплоенных до фикса `a8eac7c`), помечены маркером `[MIGRATION PHASE: geodata-persistence]` (`grep -rn "MIGRATION PHASE: geodata-persistence"`).
+
+### Что делает миграция
+При запуске `update_3xui` (`panel_update.sh`), `restart_panel`, `recovery` или `panel_recover.sh` на старом сервере автоматически:
+1. Создаёт `working/geodata/` и спасает `geoip-hydraponique.dat` / `geosite-hydraponique.dat` из текущего контейнера `3xui:/app/bin/` (либо докачивает их с Hydraponique CDN, если на хосте и в контейнере их нет).
+2. Патчит старый `working/docker-compose/docker-compose.yml`, добавляя в сервис `3xui` `entrypoint`, монтирование `- ./working/geodata:/app/geodata` и `XRAY_LOCATION_ASSET: "/app/bin"` (с валидацией через `docker compose config` перед перезаписью).
+
+### Что удалить, когда все старые серверы будут обновлены
+- `common/remote_scripts/migration_geodata_compose.sh` (удалить файл)
+- `ssh_deployer.py` (`MIGRATION_GEODATA_COMPOSE_CMD`)
+- `deployers/maintenance.py` (блоки `# [MIGRATION PHASE: geodata-persistence]` в `deploy_recovery` и `deploy_restart`, а также импорт `MIGRATION_GEODATA_COMPOSE_CMD`)
+- `panel_update.sh` (блоки `# [MIGRATION PHASE: geodata-persistence]`)
+- `panel_recover.sh` (блоки `# [MIGRATION PHASE: geodata-persistence]`)
+- `tests/unit/test_migration_geodata_compose.py` (unit-тест миграционного скрипта; интеграционную проверку в `test_maint_panel_update.py` при удалении можно упростить до штатного обновления)
+
+*(Примечание: сохранение `working/geodata` в `panel_backup.*` и `_perform_remote_backup` — постоянная функциональность, её удалять не нужно.)*

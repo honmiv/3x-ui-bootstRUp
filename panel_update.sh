@@ -16,6 +16,11 @@ fi
 
 ./panel_backup.sh
 
+# [MIGRATION PHASE: geodata-persistence] Migrate legacy compose & ensure geodata exists on host before recreating 3xui
+if [[ -f "common/remote_scripts/migration_geodata_compose.sh" ]]; then
+  bash common/remote_scripts/migration_geodata_compose.sh
+fi
+
 tmp_file=$(mktemp)
 trap 'rm -f "$tmp_file"' EXIT
 
@@ -56,7 +61,12 @@ fi
 
 docker compose -f "$compose_file" --project-directory . up -d 3xui
 
-if [[ -f "./working/geodata/geoip-hydraponique.dat" ]]; then
-  docker cp "./working/geodata/geoip-hydraponique.dat" 3xui:/app/bin/geoip-hydraponique.dat 2>/dev/null || true
-  docker cp "./working/geodata/geosite-hydraponique.dat" 3xui:/app/bin/geosite-hydraponique.dat 2>/dev/null || true
+# [MIGRATION PHASE: geodata-persistence] Fallback copy if compose file could not be migrated
+if ! grep -q '/app/geodata' "$compose_file" 2>/dev/null; then
+  if [[ -f "./working/geodata/geoip-hydraponique.dat" ]]; then
+    docker cp "./working/geodata/geoip-hydraponique.dat" 3xui:/app/bin/geoip-hydraponique.dat 2>/dev/null || true
+  fi
+  if [[ -f "./working/geodata/geosite-hydraponique.dat" ]]; then
+    docker cp "./working/geodata/geosite-hydraponique.dat" 3xui:/app/bin/geosite-hydraponique.dat 2>/dev/null || true
+  fi
 fi

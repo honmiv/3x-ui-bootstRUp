@@ -12,7 +12,7 @@ if (Test-Path -LiteralPath $BackupDir) {
 }
 New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
 
-$items = @('3x-ui', 'docker-compose', 'nginx-decoy', 'caddy')
+$items = @('3x-ui', 'docker-compose', 'nginx-decoy', 'caddy', 'geodata')
 foreach ($item in $items) {
     $src = Join-Path $ScriptDir "working\$item"
     if (Test-Path -LiteralPath $src) {

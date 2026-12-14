@@ -26,6 +26,7 @@ from ssh_deployer import (
     SSHDeployer,
     LEGACY_COMPOSE_REWRITE_CMD,
     LEGACY_TEMPLATES_SYMLINK_CMD,
+    MIGRATION_GEODATA_COMPOSE_CMD,  # [MIGRATION PHASE: geodata-persistence]
     _change_remote_ssh_port,
     _deploy_sub_server,
     _perform_remote_backup,
@@ -217,10 +218,17 @@ async def deploy_recovery(
             "  fi\n"
             "fi\n"
             "\n"
-            + LEGACY_COMPOSE_REWRITE_CMD +
-            "\n"
+            + LEGACY_COMPOSE_REWRITE_CMD
+            + "\n"
+            # [MIGRATION PHASE: geodata-persistence] Ensure geodata & migrate legacy compose before compose up
+            + MIGRATION_GEODATA_COMPOSE_CMD
+            + "\n"
             "if [ -f \"$COMPOSE_FILE\" ]; then\n"
             "  docker compose -f \"$COMPOSE_FILE\" --project-directory . up -d\n"
+            "  if ! grep -q '/app/geodata' \"$COMPOSE_FILE\" 2>/dev/null; then\n"
+            "    [ -f \"./working/geodata/geoip-hydraponique.dat\" ] && docker cp \"./working/geodata/geoip-hydraponique.dat\" 3xui:/app/bin/geoip-hydraponique.dat 2>/dev/null || true\n"
+            "    [ -f \"./working/geodata/geosite-hydraponique.dat\" ] && docker cp \"./working/geodata/geosite-hydraponique.dat\" 3xui:/app/bin/geosite-hydraponique.dat 2>/dev/null || true\n"
+            "  fi\n"
             "else\n"
             "  echo \"[ERROR] docker-compose.yml not found in backup!\"\n"
             "  exit 1\n"
@@ -478,6 +486,9 @@ async def deploy_restart(
                 "fi\n"
                 "cd \"$WORK_DIR\"\n"
                 "COMPOSE_FILE=\"working/docker-compose/docker-compose.yml\"\n"
+                # [MIGRATION PHASE: geodata-persistence] Rescue geodata & migrate legacy compose before recreating 3xui
+                + MIGRATION_GEODATA_COMPOSE_CMD +
+                "\n"
                 "if [ -f \"$COMPOSE_FILE\" ]; then\n"
                 "  docker compose -f \"$COMPOSE_FILE\" --project-directory . down --remove-orphans 2>/dev/null || true\n"
                 "fi\n"
@@ -485,11 +496,14 @@ async def deploy_restart(
                 "docker rm 3xui caddy nginx-decoy 2>/dev/null || true\n"
                 + LEGACY_TEMPLATES_SYMLINK_CMD +
                 "docker compose -f \"$COMPOSE_FILE\" --project-directory . up -d\n"
-                "if [ -f \"./working/geodata/geoip-hydraponique.dat\" ]; then\n"
-                "  docker cp \"./working/geodata/geoip-hydraponique.dat\" 3xui:/app/bin/geoip-hydraponique.dat 2>/dev/null || true\n"
-                "fi\n"
-                "if [ -f \"./working/geodata/geosite-hydraponique.dat\" ]; then\n"
-                "  docker cp \"./working/geodata/geosite-hydraponique.dat\" 3xui:/app/bin/geosite-hydraponique.dat 2>/dev/null || true\n"
+                # [MIGRATION PHASE: geodata-persistence] Fallback copy if compose file could not be migrated
+                "if ! grep -q '/app/geodata' \"$COMPOSE_FILE\" 2>/dev/null; then\n"
+                "  if [ -f \"./working/geodata/geoip-hydraponique.dat\" ]; then\n"
+                "    docker cp \"./working/geodata/geoip-hydraponique.dat\" 3xui:/app/bin/geoip-hydraponique.dat 2>/dev/null || true\n"
+                "  fi\n"
+                "  if [ -f \"./working/geodata/geosite-hydraponique.dat\" ]; then\n"
+                "    docker cp \"./working/geodata/geosite-hydraponique.dat\" 3xui:/app/bin/geosite-hydraponique.dat 2>/dev/null || true\n"
+                "  fi\n"
                 "fi\n"
             )
             rc, out = await deployer.exec_command(f"bash -c {shlex.quote(remote_script)}", lambda m: log(m, "info"))

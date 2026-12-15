@@ -403,17 +403,33 @@ def _post_ssh_test(handler, payload):
         handler.send_json({"ok": False, "message": "SSH password or private key is required"}, 400)
         return
 
+    M.app_log("ssh", f"[{user}@{host}:{port}] Запуск проверки SSH (-v)...", "INFO")
+
+    def _classify_ssh_line(line: str) -> str:
+        stripped = (line or "").lstrip()
+        if stripped.startswith(("debug1:", "debug2:", "debug3:", "OpenSSH_")):
+            return "DEBUG"
+        lower = stripped.lower()
+        if any(tok in lower for tok in ("permission denied", "connection refused", "timed out", "could not resolve", "no route", "authentication failed", "[error]", "host key verification failed")):
+            return "ERROR"
+        return "INFO"
+
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
     async def run_test():
         async with M.SSHDeployer(host, port, user, password, key_data) as deployer:
-            return await deployer.test_connection()
+            return await deployer.test_connection(
+                verbose=True,
+                log_callback=lambda line: M.app_log("ssh", f"[{user}@{host}:{port}] {line}", _classify_ssh_line(line)),
+            )
 
     try:
         ok, msg = loop.run_until_complete(run_test())
+        M.app_log("ssh", f"[{user}@{host}:{port}] Результат SSH-теста: {'OK' if ok else msg}", "INFO" if ok else "ERROR")
         handler.send_json({"ok": ok, "message": msg})
     except Exception as e:
+        M.app_log("ssh", f"[{user}@{host}:{port}] Test exception: {e}", "ERROR")
         handler.send_json({"ok": False, "message": f"Test exception: {str(e)}"})
     finally:
         loop.close()

@@ -61,16 +61,21 @@ class SSHDeployer:
             except Exception:
                 pass
 
-    def _build_ssh_cmd_and_env(self, remote_cmd: str) -> tuple[list[str], dict[str, str]]:
+    def _build_ssh_cmd_and_env(self, remote_cmd: str, verbose: bool = False) -> tuple[list[str], dict[str, str]]:
         cmd = [
             "ssh",
             "-o", "StrictHostKeyChecking=no",
             "-o", "UserKnownHostsFile=/dev/null",
-            "-o", "LogLevel=ERROR",
+        ]
+        if verbose:
+            cmd.append("-v")
+        else:
+            cmd.extend(["-o", "LogLevel=ERROR"])
+        cmd.extend([
             "-o", "ConnectTimeout=10",
             "-o", "NumberOfPasswordPrompts=1",
             "-p", self.port
-        ]
+        ])
         
         env = os.environ.copy()
         if self._key_file:
@@ -85,8 +90,8 @@ class SSHDeployer:
         cmd.extend([target, remote_cmd])
         return cmd, env
 
-    async def exec_command(self, remote_cmd: str, log_callback: Optional[Callable[[str], None]] = None, stdin_data: Optional[bytes] = None) -> tuple[int, str]:
-        cmd, env = self._build_ssh_cmd_and_env(remote_cmd)
+    async def exec_command(self, remote_cmd: str, log_callback: Optional[Callable[[str], None]] = None, stdin_data: Optional[bytes] = None, verbose: bool = False) -> tuple[int, str]:
+        cmd, env = self._build_ssh_cmd_and_env(remote_cmd, verbose=verbose)
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -144,10 +149,22 @@ class SSHDeployer:
                 log_callback(err_msg)
             return 1, err_msg
 
-    async def test_connection(self) -> tuple[bool, str]:
-        rc, out = await self.exec_command("echo 'SSH_OK'")
+    async def test_connection(self, verbose: bool = False, log_callback: Optional[Callable[[str], None]] = None) -> tuple[bool, str]:
+        if verbose:
+            rc, out = await self.exec_command("echo 'SSH_OK'", log_callback=log_callback, verbose=True)
+        else:
+            rc, out = await self.exec_command("echo 'SSH_OK'", log_callback=log_callback)
         if rc == 0 and "SSH_OK" in out:
             return True, "Connection successful"
+        if verbose:
+            concise_lines = [
+                ln for ln in out.splitlines()
+                if ln.strip() and not re.match(r"^(OpenSSH_|debug\d+:)", ln.strip())
+            ]
+            summary = "\n".join(concise_lines[-5:]).strip()
+            if summary:
+                return False, f"Connection error (Code {rc}): {summary}"
+            return False, f"Connection error (Code {rc})"
         return False, f"Connection error (Code {rc}): {out}"
 
     def _build_scp_cmd_and_env(self, remote_path: str, local_path: str) -> tuple[list[str], dict[str, str]]:

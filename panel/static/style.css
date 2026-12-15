@@ -1212,6 +1212,8 @@ details.mode-category:not([open]) .category-header::after {
 .header-tools-group {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 6px;
 }
 .header-version-label {
@@ -1306,6 +1308,18 @@ details.mode-category:not([open]) .category-header::after {
     border-color: #ef4444;
     color: #fff;
     box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+    transform: translateY(-1px);
+}
+.btn-tool-slate {
+    background: rgba(148, 163, 184, 0.1);
+    border-color: rgba(148, 163, 184, 0.28);
+    color: #cbd5e1;
+}
+.btn-tool-slate:hover {
+    background: rgba(148, 163, 184, 0.22);
+    border-color: #94a3b8;
+    color: #fff;
+    box-shadow: 0 0 14px rgba(148, 163, 184, 0.28);
     transform: translateY(-1px);
 }
 .btn-sm:hover {
@@ -2140,6 +2154,200 @@ details.mode-category:not([open]) .category-header::after {
     justify-content: flex-end;
     gap: 10px;
     margin-top: 14px;
+}
+
+/* App Logs Modal Styles */
+.modal-card.app-logs-modal-card {
+    max-width: 980px;
+    width: 95%;
+    padding: 22px 26px;
+    text-align: left;
+}
+.app-logs-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.app-logs-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 14px 0 12px;
+}
+.app-logs-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.app-logs-tab {
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.app-logs-tab:hover {
+    color: var(--text-primary);
+    border-color: rgba(148, 163, 184, 0.45);
+}
+.app-logs-tab.active {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: #3b82f6;
+    color: #fff;
+}
+.app-logs-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.app-logs-search {
+    width: 190px;
+    padding: 5px 10px;
+    font-size: 0.82rem;
+    border-radius: 7px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+.app-logs-search:focus {
+    outline: none;
+    border-color: var(--primary-color);
+}
+.app-logs-auto-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+}
+.app-logs-btn-clear:hover {
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #fca5a5;
+}
+.app-logs-viewer {
+    height: 55vh;
+    min-height: 280px;
+    max-height: 64vh;
+    overflow-y: auto;
+    background: #090d16;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+    font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', Consolas, monospace);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.app-logs-viewer::-webkit-scrollbar {
+    width: 8px;
+}
+.app-logs-viewer::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.3);
+    border-radius: 4px;
+}
+.app-logs-empty {
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 36px 16px;
+}
+.app-log-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+.app-log-row:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+.app-log-ts {
+    color: #64748b;
+    flex-shrink: 0;
+    user-select: text;
+}
+.app-log-badge {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.45;
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+.app-log-badge.lvl-error {
+    background: rgba(239, 68, 68, 0.18);
+    color: #f87171;
+}
+.app-log-badge.lvl-warn {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+}
+.app-log-badge.lvl-debug {
+    background: rgba(148, 163, 184, 0.14);
+    color: #94a3b8;
+}
+.app-log-badge.lvl-info {
+    background: rgba(59, 130, 246, 0.16);
+    color: #60a5fa;
+}
+.app-log-badge.src-ssh {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+}
+.app-log-badge.src-server {
+    background: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+}
+.app-log-badge.src-deploy {
+    background: rgba(168, 85, 247, 0.18);
+    color: #c084fc;
+}
+.app-log-badge.src-script {
+    background: rgba(251, 146, 60, 0.16);
+    color: #fb923c;
+}
+.app-log-msg {
+    color: #e2e8f0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+    flex: 1;
+}
+.app-log-row.row-error .app-log-msg {
+    color: #fecaca;
+}
+.app-log-row.row-warn .app-log-msg {
+    color: #fde68a;
+}
+.app-log-row.row-debug .app-log-msg {
+    color: #94a3b8;
+}
+.app-logs-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+}
+.app-logs-meta {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-family: var(--font-mono, monospace);
 }
 
 /* Happ Routing Modal Styles */

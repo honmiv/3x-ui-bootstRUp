@@ -10,6 +10,7 @@ servers.json
 __pycache__/
 *.pyc
 sub-server.log
+logs/
 .python_env
 venv
 .DS_Store

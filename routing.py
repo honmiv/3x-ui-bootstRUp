@@ -80,6 +80,10 @@ def handle_get(handler):
         _get_deploy_logs(handler)
         return
 
+    if url_path == "/api/logs":
+        _get_app_logs(handler)
+        return
+
     if url_path == "/":
         url_path = "/index.html"
 
@@ -287,6 +291,10 @@ def handle_post(handler):
         _post_deploy_stop(handler)
         return
 
+    if url_path == "/api/logs/clear":
+        _post_app_logs_clear(handler)
+        return
+
     if url_path == "/api/deploy":
         _post_deploy(handler, payload)
         return
@@ -304,6 +312,34 @@ def handle_post(handler):
         return
 
     handler.send_json({"error": "Endpoint not found"}, 404)
+
+
+def _get_app_logs(handler):
+    params = urllib.parse.parse_qs(urllib.parse.urlparse(handler.path).query)
+    source = params.get("source", [""])[0]
+    level = params.get("level", [""])[0]
+    q = params.get("q", [""])[0]
+    try:
+        limit = int(params.get("limit", ["500"])[0])
+    except (TypeError, ValueError):
+        limit = 500
+
+    logger = M._sync_app_logger()
+    entries = logger.query(source=source, level=level, q=q, limit=limit)
+    log_path = logger.log_file
+    if log_path.startswith(M.APP_DIR + os.sep):
+        log_path = os.path.relpath(log_path, M.APP_DIR)
+    handler.send_json({
+        "ok": True,
+        "logs": entries,
+        "total": len(entries),
+        "log_file": log_path,
+    })
+
+
+def _post_app_logs_clear(handler):
+    M._sync_app_logger().clear()
+    handler.send_json({"ok": True})
 
 
 def _post_servers(handler, payload):
@@ -327,8 +363,10 @@ def _post_decoys_download(handler, payload):
     custom_url = payload.get("custom_url", "")
     try:
         path = M.decoy_manager.ensure_decoy_cached(decoy_id, custom_url=custom_url, force=True)
+        M.app_log("server", f"Decoy template '{decoy_id}' cached successfully", "INFO")
         handler.send_json({"ok": True, "id": decoy_id, "cached": True, "path": path})
     except Exception as e:
+        M.app_log("server", f"Decoy template '{decoy_id}' download failed: {e}", "ERROR")
         handler.send_json({"ok": False, "error": str(e)}, 500)
 
 
@@ -396,14 +434,27 @@ def _post_deploy_stop(handler):
         handler.send_json({"ok": False, "message": "No deployment currently running"}, 400)
 
 
+def _summarize_deploy_targets(payload):
+    mode = str(payload.get("deploy_mode") or "unknown")
+    hosts = []
+    for key in ("vps_host", "freedom_host", "proxy_host", "sub_vps_host", "backup_vps_host", "recovery_vps_host", "update_vps_host"):
+        val = str(payload.get(key) or "").strip()
+        if val and val not in hosts:
+            hosts.append(val)
+    return f"mode={mode}" + (f", hosts=[{', '.join(hosts)}]" if hosts else "")
+
+
 def _post_deploy(handler, payload):
+    summary = _summarize_deploy_targets(payload)
     valid, err_msg = M.validate_deployment_config(payload)
     if not valid:
+        M.app_log("deploy", f"Validation failed ({summary}): {err_msg}", "WARN")
         handler.send_json({"ok": False, "message": err_msg}, 400)
         return
 
     with M.DEPLOY_LOCK:
         if M.is_deploying:
+            M.app_log("deploy", f"Rejected start ({summary}): deployment already in progress", "WARN")
             handler.send_json({"ok": False, "message": "Deployment already in progress"}, 400)
             return
 
@@ -414,6 +465,7 @@ def _post_deploy(handler, payload):
         M.deploy_status = "running"
         M.LOG_CONDITION.notify_all()
 
+    M.app_log("deploy", f"Deployment started ({summary})", "INFO")
     M.save_backup_config(payload)
 
     def start_deploy_bg(cfg):
@@ -428,6 +480,12 @@ def _post_deploy(handler, payload):
                 else:
                     M.deploy_status = "completed" if success else "failed"
                     M.deploy_result = res_data if success else {}
+            final_state = "cancelled" if M.cancel_requested else ("completed" if success else "failed")
+            M.app_log(
+                "deploy",
+                f"Deployment finished ({summary}): status={final_state}",
+                "WARN" if final_state == "cancelled" else ("INFO" if success else "ERROR"),
+            )
         except Exception as e:
             M.log_event(f"Unhandled deploy exception: {str(e)}", "error")
             with M.LOG_CONDITION:
@@ -450,6 +508,7 @@ def _post_update_sources(handler):
             handler.send_json({"ok": False, "message": "Нельзя обновлять исходники во время развертывания"}, 400)
             return
 
+    M.app_log("server", "Triggered /api/update_sources: restarting via update_sources script", "INFO")
     handler.send_json({"ok": True, "message": "Запуск обновления исходников..."})
 
     server_ref = handler.server
@@ -467,6 +526,7 @@ def _post_update_sources(handler):
             if script_path:
                 M.launch_script(script_path)
         except Exception as e:
+            M.app_log("server", f"Failed to launch update script: {e}", "ERROR")
             print(f"[ERROR] Failed to launch update script: {e}", file=sys.stderr)
         os._exit(0)
 
@@ -480,6 +540,7 @@ def _post_restart(handler):
             handler.send_json({"ok": False, "message": "Нельзя перезапустить сервер во время развертывания"}, 400)
             return
 
+    M.app_log("server", "Triggered /api/restart: restarting local server", "INFO")
     handler.send_json({"ok": True, "message": "Перезапуск сервера..."})
 
     server_ref = handler.server
@@ -504,6 +565,7 @@ def _post_restart(handler):
                 else:
                     subprocess.Popen([sys.executable, main_py_path], cwd=M.APP_DIR, start_new_session=True)
         except Exception as e:
+            M.app_log("server", f"Failed to restart server: {e}", "ERROR")
             print(f"[ERROR] Failed to restart server: {e}", file=sys.stderr)
         os._exit(0)
 
@@ -517,6 +579,7 @@ def _post_shutdown(handler):
             handler.send_json({"ok": False, "message": "Нельзя выключить сервер во время развертывания"}, 400)
             return
 
+    M.app_log("server", "Triggered /api/shutdown: stopping local server", "INFO")
     handler.send_json({"ok": True, "message": "Выключение сервера..."})
 
     server_ref = handler.server

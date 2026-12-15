@@ -43,10 +43,13 @@ def start_sandboxed_control_panel(sandbox_name: str = "cp_sandbox", preferred_po
 
     servers_file = os.path.join(sandbox_dir, "servers.json")
     backup_file = os.path.join(sandbox_dir, "setup_backup.yml")
+    log_file = os.path.join(sandbox_dir, "logs", "app.log")
 
     # Set sandboxed file paths
     backend_main.SERVERS_FILE = servers_file
     backend_main.BACKUP_FILE = backup_file
+    backend_main.LOG_FILE = log_file
+    backend_main.app_logger.set_log_file(log_file, reload=True)
     backend_main.active_logs.clear()
     backend_main.is_deploying = False
     backend_main.cancel_requested = False

@@ -79,6 +79,7 @@ def get_bundle_bytes(source_dir: str | None = None, decoy_files: Dict[str, bytes
     decoy_prefix = os.path.join("common", "templates", "nginx-decoy", "html")
     with tarfile.open(fileobj=buf, mode='w:gz') as tar:
         for root, dirs, files in os.walk(repo_dir):
+            dirs[:] = [d for d in dirs if d != 'logs']
             if '.git' in root or '.python_env' in root or '__pycache__' in root or (os.sep + 'panel' + os.sep + 'static') in root or 'backups_panel' in root or 'backups_sub_server' in root or (os.sep + '.cache') in root or (os.sep + 'deployers') in root or (os.sep + 'core') in root:
                 continue
             for file in files:

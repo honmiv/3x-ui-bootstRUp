@@ -9,12 +9,15 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
+import urllib.parse
 import urllib.request
 import webbrowser
 from socketserver import ThreadingMixIn
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Dict, Any, List, Optional, Tuple
 
+from core.app_logger import AppLogger
 from ssh_deployer import SSHDeployer, run_deployment, validate_deployment_config
 import decoy_manager
 
@@ -23,6 +26,8 @@ HOST = "127.0.0.1"
 APP_DIR = os.path.dirname(os.path.abspath(globals()["__file__"])) if globals().get("__file__") else os.path.abspath(os.path.dirname(sys.argv[0]) if sys.argv and sys.argv[0] else os.getcwd())
 BACKUP_FILE = os.path.join(APP_DIR, "setup_backup.yml")
 SERVERS_FILE = os.path.join(APP_DIR, "servers.json")
+LOG_FILE = os.path.join(APP_DIR, "logs", "app.log")
+app_logger = AppLogger(LOG_FILE)
 
 DEPLOY_LOCK = threading.Lock()
 LOG_CONDITION = threading.Condition(DEPLOY_LOCK)
@@ -75,7 +80,8 @@ def fetch_xui_versions() -> List[str]:
             XUI_CACHE["data"] = versions
             XUI_CACHE["ts"] = now
         return versions
-    except Exception:
+    except Exception as e:
+        app_log("server", f"Failed to fetch 3x-ui versions from ghcr.io: {e}", "WARN")
         with CACHE_LOCK:
             if XUI_CACHE["data"] is not None:
                 return list(XUI_CACHE["data"])
@@ -88,7 +94,7 @@ UPDATE_CHECK_URL = os.environ.get(
 UPDATE_CACHE: Dict[str, Any] = {"data": None, "ts": 0.0, "err": None, "err_ts": 0.0}
 UPDATE_CACHE_TTL = 300
 UPDATE_ERR_TTL = 60
-EXCLUDED_DIRS = {".git", "__pycache__", ".python_env", "backups_panel", "backups_sub_server", "working", "backup", ".cache", ".pytest_cache"}
+EXCLUDED_DIRS = {".git", "__pycache__", ".python_env", "backups_panel", "backups_sub_server", "working", "backup", "logs", ".cache", ".pytest_cache"}
 
 
 def _is_code_file(rel: str) -> bool:
@@ -290,6 +296,7 @@ def check_for_update(force: bool = False) -> Dict[str, Any]:
             UPDATE_CACHE["err"] = None
         return result
     except Exception as e:
+        app_log("server", f"Update check failed: {e}", "WARN")
         with CACHE_LOCK:
             UPDATE_CACHE["err"] = str(e)
             UPDATE_CACHE["err_ts"] = now
@@ -393,10 +400,32 @@ def is_cancel_requested() -> bool:
     with DEPLOY_LOCK:
         return cancel_requested
 
+def _sync_app_logger() -> AppLogger:
+    target = os.path.abspath(LOG_FILE)
+    if app_logger.log_file != target:
+        app_logger.set_log_file(target, reload=True)
+    return app_logger
+
+
+def app_log(source: str, message: str, level: str = "INFO") -> None:
+    _sync_app_logger().log(source, message, level=level)
+
+
+def _should_mirror_deploy_log(message: str, level: str) -> bool:
+    lvl = (level or "").strip().lower()
+    if lvl in ("error", "warning", "warn", "success"):
+        return True
+    upper = (message or "").upper()
+    return any(tok in upper for tok in ("STAGE ", "COMPLETE", "[CANCEL]", "[ERROR]", "[OK]", "[WARN]"))
+
+
 def log_event(message: str, level: str = "info"):
     with LOG_CONDITION:
         active_logs.append({"message": message, "level": level})
         LOG_CONDITION.notify_all()
+    if _should_mirror_deploy_log(message, level):
+        lvl_map = {"error": "ERROR", "warning": "WARN", "warn": "WARN"}
+        app_log("deploy", message, lvl_map.get((level or "").lower(), "INFO"))
 
 def cli_ext() -> str:
     ext = os.environ.get("XUI_CLI_EXT", "").strip().lstrip(".").lower()
@@ -808,6 +837,10 @@ class WebUIHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def send_response(self, code, message=None):
+        self._last_status = int(code)
+        super().send_response(code, message)
+
     def send_json(self, data: Dict[str, Any], status: int = 200):
         body = json.dumps(data, ensure_ascii=False).encode('utf-8')
         self.send_response(status)
@@ -816,17 +849,35 @@ class WebUIHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _dispatch_with_logging(self, method: str, fn):
+        self._last_status = 200
+        start = time.monotonic()
+        url_path = urllib.parse.urlparse(self.path).path
+        try:
+            fn(self)
+        except Exception as e:
+            self._last_status = 500
+            app_log("server", f"Unhandled exception on {method} {url_path}: {e}\n{traceback.format_exc()}", "ERROR")
+            raise
+        finally:
+            status = getattr(self, "_last_status", 200)
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            skip_noise = url_path in ("/api/logs", "/api/logs/clear", "/api/deploy/logs") and status < 400
+            if not skip_noise and (url_path.startswith("/api/") or status >= 400):
+                lvl = "ERROR" if status >= 500 else ("WARN" if status >= 400 else "INFO")
+                app_log("server", f"HTTP {method} {url_path} -> {status} ({elapsed_ms}ms)", lvl)
+
     def do_GET(self):
         import routing
-        routing.handle_get(self)
+        self._dispatch_with_logging("GET", routing.handle_get)
 
     def do_POST(self):
         import routing
-        routing.handle_post(self)
+        self._dispatch_with_logging("POST", routing.handle_post)
 
     def do_DELETE(self):
         import routing
-        routing.handle_delete(self)
+        self._dispatch_with_logging("DELETE", routing.handle_delete)
 
 
 class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
@@ -1070,6 +1121,7 @@ def bind_server(start_port: int = 8000, host: str = "127.0.0.1", max_attempts: i
                 target_pids = our_pids if our_pids else [None]
                 pid_info = ", ".join(str(p) for p in our_pids) if our_pids else "HTTP detected"
                 print(f"[!] Port {port} is occupied by an existing 3X UI Deployment Manager instance (PID: {pid_info}). Stopping old instance...")
+                app_log("server", f"Port {port} occupied by existing instance (PID: {pid_info}), stopping old instance", "WARN")
                 for p in target_pids:
                     terminate_process(p, port=port, host=host)
 
@@ -1077,14 +1129,17 @@ def bind_server(start_port: int = 8000, host: str = "127.0.0.1", max_attempts: i
                 try:
                     httpd = ThreadingHTTPServer(server_address, WebUIHandler)
                     print(f"[OK] Replaced old instance on port {port}.")
+                    app_log("server", f"Replaced old instance and bound port {port}", "INFO")
                     PORT = port
                     return httpd, port
                 except OSError:
                     print(f"[!] Could not bind to port {port} after stopping old instance. Trying next port...")
+                    app_log("server", f"Could not bind port {port} after stopping old instance, trying next", "WARN")
                     continue
             else:
                 proc_info = f"PID: {pids[0]}" if pids else "another process"
                 print(f"[!] Port {port} is occupied by {proc_info}. Trying port {port + 1}...")
+                app_log("server", f"Port {port} occupied by {proc_info}, trying port {port + 1}", "WARN")
                 continue
 
     raise RuntimeError(f"Could not bind to any port in range {start_port}..{start_port + max_attempts - 1}")
@@ -1093,6 +1148,7 @@ def bind_server(start_port: int = 8000, host: str = "127.0.0.1", max_attempts: i
 def main():
     httpd, port = bind_server(start_port=PORT, host=HOST)
     url = f"http://{HOST}:{port}"
+    app_log("server", f"Web UI server started at {url} (PID: {os.getpid()}, version: {get_app_version()})", "INFO")
 
     print(f"==================================================")
     print(f"  3X UI Deployment Manager Web UI running at: {url}")
@@ -1121,8 +1177,9 @@ def main():
         httpd.serve_forever(poll_interval=0.2)
     except (KeyboardInterrupt, SystemExit):
         print("\nShutting down server...")
-    except OSError:
-        pass
+        app_log("server", "Web UI server shutting down (KeyboardInterrupt/SystemExit)", "INFO")
+    except OSError as e:
+        app_log("server", f"Web UI server stopped with OSError: {e}", "WARN")
     finally:
         try:
             httpd.server_close()

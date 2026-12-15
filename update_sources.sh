@@ -18,7 +18,14 @@ require_cmd() {
     command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
 }
 
-main() {
+log_script() {
+    local level="$1"
+    local line="$2"
+    mkdir -p "$TARGET_DIR/logs" 2>/dev/null || true
+    printf '%s | %s | script | %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$level" "$line" >> "$TARGET_DIR/logs/app.log" 2>/dev/null || true
+}
+
+perform_update() {
     mkdir -p "$TARGET_DIR"
     cd "$TARGET_DIR"
     TARGET_DIR_ABS="$PWD"
@@ -43,7 +50,7 @@ main() {
         [[ -n "$src_dir" && -d "$src_dir" ]] || die "Downloaded archive is empty or invalid."
 
         echo "[..] Cleaning working directory at ${TARGET_DIR_ABS}..."
-        echo "[..] Preserving 'backups_panel'/'backups_sub_server' folders, 'setup_backup.yml' file, 'servers.json', '.python_env', and '.git' repository."
+        echo "[..] Preserving 'backups_panel'/'backups_sub_server' folders, 'setup_backup.yml' file, 'servers.json', '.python_env', 'logs', and '.git' repository."
 
         shopt -s dotglob nullglob
         for item in *; do
@@ -51,7 +58,7 @@ main() {
             if [[ "$name" == "." || "$name" == ".." ]]; then
                 continue
             fi
-            if [[ "$name" == "backups_panel" || "$name" == "backups_sub_server" || "$name" == "backup" || "$name" == "setup_backup.yml" || "$name" == "setup_backup.yaml" || "$name" == "servers.json" || "$name" == ".git" || "$name" == ".python_env" || "$name" == "panel" ]]; then
+            if [[ "$name" == "backups_panel" || "$name" == "backups_sub_server" || "$name" == "backup" || "$name" == "setup_backup.yml" || "$name" == "setup_backup.yaml" || "$name" == "servers.json" || "$name" == ".git" || "$name" == ".python_env" || "$name" == "panel" || "$name" == "logs" ]]; then
                 echo "[KEEP] $name"
                 continue
             fi
@@ -74,9 +81,24 @@ main() {
     if command -v pkill >/dev/null 2>&1; then
         pkill -f "python.*main\.py" >/dev/null 2>&1 || true
     fi
+}
 
+main() {
+    mkdir -p "$TARGET_DIR/logs" 2>/dev/null || true
+
+    perform_update "$@" 2>&1 | while IFS= read -r line || [[ -n "$line" ]]; do
+        printf '%s\n' "$line"
+        local_lvl="INFO"
+        case "$line" in
+            *"[ERROR]"*|*"fatal:"*|*"error:"*) local_lvl="ERROR" ;;
+        esac
+        log_script "$local_lvl" "$line"
+    done
+
+    cd "$TARGET_DIR"
     if [[ -f "./start_3x_ui_deployment_manager.sh" ]]; then
         echo "[..] Starting local Web UI application..."
+        log_script "INFO" "[..] Starting local Web UI application..."
         exec ./start_3x_ui_deployment_manager.sh
     fi
 }

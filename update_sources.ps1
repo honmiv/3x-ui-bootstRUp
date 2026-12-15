@@ -9,6 +9,28 @@ if (-not $TargetDir) { $TargetDir = $env:INSTALL_DIR }
 if (-not $TargetDir) { $TargetDir = $ScriptDir }
 
 $ArchiveUrl = "https://github.com/$Repo/archive/refs/heads/$Branch.zip"
+$LogDir = Join-Path $TargetDir "logs"
+$LogFile = Join-Path $LogDir "app.log"
+
+function Write-ScriptLog {
+    param(
+        [string]$Message,
+        [string]$Level = 'INFO',
+        [string]$Color = ''
+    )
+    if ($Color) {
+        Write-Host $Message -ForegroundColor $Color
+    } else {
+        Write-Host $Message
+    }
+    try {
+        if (-not (Test-Path -LiteralPath $LogDir)) {
+            New-Item -ItemType Directory -Path $LogDir -Force | Out-Null
+        }
+        $ts = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+        Add-Content -LiteralPath $LogFile -Value "$ts | $Level | script | $Message" -Encoding UTF8
+    } catch {}
+}
 
 $TmpDir = Join-Path $env:TEMP ("3x-ui-update-" + [System.Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $TmpDir | Out-Null
@@ -24,56 +46,60 @@ function Stop-ManagerProcesses {
 
 try {
     if ((Test-Path (Join-Path $TargetDir ".git")) -and (Get-Command git -ErrorAction SilentlyContinue)) {
-        Write-Host "[..] Detected Git repository. Updating via git fetch & reset..."
+        Write-ScriptLog "[..] Detected Git repository. Updating via git fetch & reset..."
         Push-Location $TargetDir
         try {
-            git fetch origin $Branch
-            git reset --hard "origin/$Branch"
-            Write-Host "[OK] Git repository reset to origin/$Branch."
+            git fetch origin $Branch 2>&1 | ForEach-Object { Write-ScriptLog "$_" }
+            git reset --hard "origin/$Branch" 2>&1 | ForEach-Object { Write-ScriptLog "$_" }
+            Write-ScriptLog "[OK] Git repository reset to origin/$Branch."
         } finally {
             Pop-Location
         }
     } else {
-        Write-Host "[..] Downloading latest sources from $ArchiveUrl..."
+        Write-ScriptLog "[..] Downloading latest sources from $ArchiveUrl..."
         Invoke-WebRequest -Uri $ArchiveUrl -OutFile (Join-Path $TmpDir "src.zip") -UseBasicParsing
 
         Expand-Archive -Path (Join-Path $TmpDir "src.zip") -DestinationPath $TmpDir
 
         $src = Get-ChildItem -LiteralPath $TmpDir -Directory | Where-Object { $_.Name -ne '__MACOSX' } | Select-Object -First 1
         if (-not $src) {
-            Write-Host "[ERROR] Downloaded archive is empty or invalid." -ForegroundColor Red
+            Write-ScriptLog "[ERROR] Downloaded archive is empty or invalid." 'ERROR' 'Red'
             exit 1
         }
 
         Stop-ManagerProcesses
 
-        Write-Host "[..] Cleaning working directory at $TargetDir..."
-        Write-Host "[..] Preserving 'backups_panel'/'backups_sub_server' folders, 'setup_backup.yml' file, 'servers.json', '.python_env', and '.git' repository."
+        Write-ScriptLog "[..] Cleaning working directory at $TargetDir..."
+        Write-ScriptLog "[..] Preserving 'backups_panel'/'backups_sub_server' folders, 'setup_backup.yml' file, 'servers.json', '.python_env', 'logs', and '.git' repository."
 
-        $preserve = @('backups_panel', 'backups_sub_server', 'backup', 'setup_backup.yml', 'setup_backup.yaml', 'servers.json', '.git', '.python_env', 'panel')
+        $preserve = @('backups_panel', 'backups_sub_server', 'backup', 'setup_backup.yml', 'setup_backup.yaml', 'servers.json', '.git', '.python_env', 'panel', 'logs')
         Get-ChildItem -LiteralPath $TargetDir -Force | ForEach-Object {
             if ($preserve -contains $_.Name) {
-                Write-Host "[KEEP] $($_.Name)"
+                Write-ScriptLog "[KEEP] $($_.Name)"
             } else {
                 Remove-Item -LiteralPath $_.FullName -Recurse -Force
             }
         }
 
-        Write-Host "[..] Extracting updated files..."
+        Write-ScriptLog "[..] Extracting updated files..."
         Get-ChildItem -LiteralPath $src.FullName -Force | ForEach-Object {
             Copy-Item -LiteralPath $_.FullName -Destination $TargetDir -Recurse -Force
         }
     }
 
-    Write-Host "[OK] Project files updated successfully."
+    Write-ScriptLog "[OK] Project files updated successfully."
 
     Stop-ManagerProcesses
 
     $startScript = Join-Path $TargetDir "start_3x_ui_deployment_manager.ps1"
     if (Test-Path -LiteralPath $startScript) {
-        Write-Host "[..] Starting local Web UI application..."
+        Write-ScriptLog "[..] Starting local Web UI application..."
         & $startScript
     }
+}
+catch {
+    Write-ScriptLog "[ERROR] Update failed: $($_.Exception.Message)" 'ERROR' 'Red'
+    throw
 }
 finally {
     Remove-Item -LiteralPath $TmpDir -Recurse -Force -ErrorAction SilentlyContinue

@@ -30,6 +30,7 @@ class TestRoutingGetStatus(unittest.TestCase):
             data = json.loads(resp.read().decode("utf-8"))
             self.assertIn("deploying", data)
             self.assertIn("status", data)
+            self.assertRegex(data.get("version", ""), r"^[0-9a-f]{7}$")
 
 
 if __name__ == "__main__":

@@ -1559,6 +1559,24 @@ const btnUpdateSources = document.getElementById('btnUpdateSources');
         }
     };
 
+    const loadAppVersion = async () => {
+        const label = document.getElementById('appVersionLabel');
+        if (!label) return;
+        try {
+            const res = await fetch('/api/status', { cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            const ver = (data && typeof data.version === 'string') ? data.version.trim() : '';
+            if (ver) {
+                label.textContent = `версия: ${ver}`;
+                label.classList.remove('hidden');
+            }
+        } catch (e) {
+            // Offline or server restarting - keep hidden
+        }
+    };
+
+    loadAppVersion();
     checkForUpdates();
 
     const btnRestart = document.getElementById('btnRestart');

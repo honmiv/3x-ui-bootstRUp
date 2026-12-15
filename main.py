@@ -97,7 +97,7 @@ def _is_code_file(rel: str) -> bool:
         return False
     if parts[-1] in (".DS_Store", "Thumbs.db", "desktop.ini"):
         return False
-    if rel in ("servers.json", "setup_backup.yml") or rel.endswith("happ-routing.json") or rel.endswith(".pyc"):
+    if rel in ("servers.json", "setup_backup.yml", "VERSION") or rel.endswith("happ-routing.json") or rel.endswith(".pyc"):
         return False
     return True
 
@@ -294,6 +294,100 @@ def check_for_update(force: bool = False) -> Dict[str, Any]:
             UPDATE_CACHE["err"] = str(e)
             UPDATE_CACHE["err_ts"] = now
         return {"update_available": False, "error": str(e)}
+
+
+def _resolve_git_dir(root_dir: str) -> Optional[str]:
+    git_entry = os.path.join(root_dir, ".git")
+    if os.path.isdir(git_entry):
+        return git_entry
+    if os.path.isfile(git_entry):
+        try:
+            with open(git_entry, "r", encoding="utf-8", errors="replace") as f:
+                line = f.readline().strip()
+            if line.startswith("gitdir:"):
+                raw_path = line.split(":", 1)[1].strip()
+                resolved = raw_path if os.path.isabs(raw_path) else os.path.normpath(os.path.join(root_dir, raw_path))
+                if os.path.isdir(resolved):
+                    return resolved
+        except OSError:
+            return None
+    return None
+
+
+def _read_git_ref_sha(git_dir: str, ref_name: str) -> str:
+    if not ref_name or ref_name.startswith("/") or ".." in ref_name.split("/"):
+        return ""
+    loose_path = os.path.join(git_dir, *ref_name.split("/"))
+    if os.path.isfile(loose_path):
+        try:
+            with open(loose_path, "r", encoding="utf-8", errors="replace") as f:
+                val = f.read().strip()
+            if re.fullmatch(r"[0-9a-fA-F]{7,40}", val):
+                return val.lower()
+        except OSError:
+            pass
+    packed_path = os.path.join(git_dir, "packed-refs")
+    if os.path.isfile(packed_path):
+        try:
+            with open(packed_path, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    stripped = line.strip()
+                    if not stripped or stripped.startswith("#") or stripped.startswith("^"):
+                        continue
+                    parts = stripped.split(None, 1)
+                    if len(parts) == 2 and parts[1] == ref_name and re.fullmatch(r"[0-9a-fA-F]{7,40}", parts[0]):
+                        return parts[0].lower()
+        except OSError:
+            pass
+    return ""
+
+
+def _resolve_git_head_sha(root_dir: str) -> str:
+    git_dir = _resolve_git_dir(root_dir)
+    if not git_dir:
+        return ""
+    head_path = os.path.join(git_dir, "HEAD")
+    if os.path.isfile(head_path):
+        try:
+            with open(head_path, "r", encoding="utf-8", errors="replace") as f:
+                head_text = f.read().strip()
+            if head_text.startswith("ref:"):
+                sha = _read_git_ref_sha(git_dir, head_text[4:].strip())
+                if sha:
+                    return sha
+            elif re.fullmatch(r"[0-9a-fA-F]{7,40}", head_text):
+                return head_text.lower()
+        except OSError:
+            pass
+    try:
+        res = subprocess.run(
+            ["git", "-C", root_dir, "rev-parse", "HEAD"],
+            capture_output=True, text=True, timeout=1.5
+        )
+        out = res.stdout.strip()
+        if res.returncode == 0 and re.fullmatch(r"[0-9a-fA-F]{7,40}", out):
+            return out.lower()
+    except Exception:
+        pass
+    return ""
+
+
+def get_app_version(base_dir: Optional[str] = None) -> str:
+    """Return 7-char lowercase script version hash from git HEAD, VERSION, or local code fingerprint."""
+    root_dir = base_dir if base_dir is not None else APP_DIR
+    sha = _resolve_git_head_sha(root_dir)
+    if sha:
+        return sha[:7]
+    version_file = os.path.join(root_dir, "VERSION")
+    if os.path.isfile(version_file):
+        try:
+            with open(version_file, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read().strip()
+            if text and not text.startswith("$Format:") and re.fullmatch(r"[0-9a-fA-F]{7,40}", text):
+                return text[:7].lower()
+        except OSError:
+            pass
+    return _fingerprint(_local_code_files(root_dir))[:7]
 
 def is_cancel_requested() -> bool:
     with DEPLOY_LOCK:

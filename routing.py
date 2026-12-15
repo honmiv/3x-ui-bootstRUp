@@ -152,6 +152,7 @@ def _get_status(handler):
     with M.DEPLOY_LOCK:
         status_payload = {
             "app": "3x-ui-bootstrup",
+            "version": M.get_app_version(),
             "pid": os.getpid(),
             "app_dir": M.APP_DIR,
             "deploying": M.is_deploying,

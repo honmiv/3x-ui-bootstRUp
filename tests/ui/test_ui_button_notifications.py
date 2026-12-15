@@ -11,6 +11,7 @@ Verifies:
 
 import asyncio
 import os
+import re
 import shutil
 import sys
 
@@ -46,6 +47,30 @@ async def run_test() -> bool:
 
         try:
             await page.goto(server_url, wait_until="networkidle")
+
+            # 0. Verify #appVersionLabel renders plain muted text left of #btnUpdateSources
+            log("Testing '#appVersionLabel' rendering...", "info")
+            ver_label = page.locator("#appVersionLabel")
+            await ver_label.wait_for(state="visible", timeout=5000)
+            ver_text = (await ver_label.text_content() or "").strip()
+            assert re.fullmatch(r"версия: [0-9a-f]{7}", ver_text), f"Unexpected version label text: '{ver_text}'"
+            styles = await page.evaluate("""() => {
+                const lbl = document.getElementById('appVersionLabel');
+                const btn = document.getElementById('btnUpdateSources');
+                const cs = getComputedStyle(lbl);
+                const lr = lbl.getBoundingClientRect();
+                const br = btn.getBoundingClientRect();
+                return {
+                    borderTopWidth: cs.borderTopWidth,
+                    backgroundColor: cs.backgroundColor,
+                    leftOfBtn: (lr.left + lr.width) <= br.left + 1,
+                    sameRow: Math.abs((lr.top + lr.height / 2) - (br.top + br.height / 2)) < 4,
+                };
+            }""")
+            assert styles["borderTopWidth"] == "0px", f"Expected plain text without border, got {styles}"
+            assert styles["backgroundColor"] == "rgba(0, 0, 0, 0)", f"Expected transparent background, got {styles}"
+            assert styles["leftOfBtn"] and styles["sameRow"], f"Expected label left of #btnUpdateSources on same row, got {styles}"
+            log(f"✅ [Version Label Verified] '{ver_text}' rendered left of #btnUpdateSources.", "success")
 
             # 1. Test #btnUpdateSources modal
             log("Testing '#btnUpdateSources' modal...", "info")
@@ -99,6 +124,23 @@ async def run_test() -> bool:
             # 5. Assert no native browser dialogs were ever triggered
             assert not native_dialog_fired, "A native browser dialog was fired instead of custom UI modal/toast!"
             log("✅ [No Native Dialogs Verified] Zero native dialogs triggered.", "success")
+
+            # 6. Verify missing version in /api/status keeps #appVersionLabel hidden
+            page2 = await context.new_page()
+            try:
+                await page2.route("**/api/status", lambda route: route.fulfill(status=200, json={"status": "idle"}))
+                await page2.goto(server_url, wait_until="networkidle")
+                await page2.wait_for_timeout(300)
+                hidden_state = await page2.evaluate("""() => {
+                    const lbl = document.getElementById('appVersionLabel');
+                    return lbl ? { hidden: lbl.classList.contains('hidden'), text: lbl.textContent } : null;
+                }""")
+                assert hidden_state and hidden_state["hidden"] and not hidden_state["text"], (
+                    f"Expected #appVersionLabel hidden and empty when version omitted, got {hidden_state}"
+                )
+                log("✅ [Missing Version Guard Verified] Label stays hidden when version omitted.", "success")
+            finally:
+                await page2.close()
 
             log("🎉 TEST PASSED!", "success")
             return True

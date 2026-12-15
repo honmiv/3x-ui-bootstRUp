@@ -14,7 +14,9 @@ class TestUiActionButtonsPresent(unittest.TestCase):
     def test_action_buttons_present_in_index_html(self):
         with open(os.path.join(REPO_ROOT, "panel", "static", "index.html"), "r", encoding="utf-8") as f:
             html = f.read()
+        self.assertIn('id="appVersionLabel"', html)
         self.assertIn('id="btnUpdateSources"', html)
+        self.assertLess(html.index('id="appVersionLabel"'), html.index('id="btnUpdateSources"'))
         self.assertIn('id="btnRestart"', html)
         self.assertIn('id="btnShutdown"', html)
 

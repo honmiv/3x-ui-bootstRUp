@@ -1211,7 +1211,16 @@ details.mode-category:not([open]) .category-header::after {
 }
 .header-tools-group {
     display: flex;
+    align-items: center;
     gap: 6px;
+}
+.header-version-label {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1;
+    white-space: nowrap;
+    margin-right: 4px;
+    user-select: text;
 }
 .btn-tool,
 .btn-telegram-pill {

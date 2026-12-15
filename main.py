@@ -26,7 +26,7 @@ HOST = "127.0.0.1"
 APP_DIR = os.path.dirname(os.path.abspath(globals()["__file__"])) if globals().get("__file__") else os.path.abspath(os.path.dirname(sys.argv[0]) if sys.argv and sys.argv[0] else os.getcwd())
 BACKUP_FILE = os.path.join(APP_DIR, "setup_backup.yml")
 SERVERS_FILE = os.path.join(APP_DIR, "servers.json")
-LOG_FILE = os.path.join(APP_DIR, "logs", "app.log")
+LOG_FILE = os.environ.get("XUI_LOG_FILE") or os.path.join(APP_DIR, "logs", "app.log")
 app_logger = AppLogger(LOG_FILE)
 
 DEPLOY_LOCK = threading.Lock()

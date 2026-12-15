@@ -24,6 +24,15 @@ class TestUpdateSourcesPreservesLogs(unittest.TestCase):
             update_ps1 = f.read()
         self.assertIn("'logs'", update_ps1)
 
+    def test_update_sources_ps1_git_mode_avoids_stderr_stop_trap(self):
+        with open(os.path.join(REPO_ROOT, "update_sources.ps1"), encoding="utf-8") as f:
+            update_ps1 = f.read()
+
+        self.assertNotIn("git fetch origin $Branch 2>&1 |", update_ps1)
+        self.assertNotIn('git reset --hard "origin/$Branch" 2>&1 |', update_ps1)
+        self.assertIn("$ErrorActionPreference = 'Continue'", update_ps1)
+        self.assertIn("$LASTEXITCODE", update_ps1)
+
     @unittest.skipUnless(
         os.name == "posix" and all(shutil.which(c) for c in ("bash", "curl", "tar")),
         "Requires POSIX bash, curl, and tar",

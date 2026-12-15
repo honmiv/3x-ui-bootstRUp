@@ -20,6 +20,7 @@
     let searchTimer = null;
     let pollTimer = null;
     let currentEntries = [];
+    let lastRenderSignature = '';
 
     const buildQueryUrl = () => {
         const params = new URLSearchParams();
@@ -36,18 +37,26 @@
     };
 
     const renderEntries = (entries, logFile, forceBottom = false) => {
+        const nextEntries = Array.isArray(entries) ? entries : [];
+        const nextSignature = JSON.stringify({ logFile: logFile || '', entries: nextEntries });
+        if (!forceBottom && nextSignature === lastRenderSignature) {
+            return;
+        }
+        lastRenderSignature = nextSignature;
+
+        const prevScrollTop = container.scrollTop;
         const wasNearBottom = forceBottom || (container.scrollHeight - container.scrollTop - container.clientHeight < 40);
-        currentEntries = entries;
+        currentEntries = nextEntries;
         container.textContent = '';
 
-        if (!entries || entries.length === 0) {
+        if (nextEntries.length === 0) {
             const emptyDiv = document.createElement('div');
             emptyDiv.className = 'app-logs-empty';
             emptyDiv.textContent = 'Записей по текущему фильтру пока нет.';
             container.appendChild(emptyDiv);
         } else {
             const frag = document.createDocumentFragment();
-            entries.forEach((entry) => {
+            nextEntries.forEach((entry) => {
                 const lvl = (entry.level || 'INFO').toUpperCase();
                 const src = (entry.source || 'server').toLowerCase();
 
@@ -83,11 +92,13 @@
 
         if (metaEl) {
             const filePart = logFile ? ` · ${logFile}` : '';
-            metaEl.textContent = `Записей: ${entries.length}${filePart}`;
+            metaEl.textContent = `Записей: ${nextEntries.length}${filePart}`;
         }
 
         if (wasNearBottom) {
             container.scrollTop = container.scrollHeight;
+        } else {
+            container.scrollTop = prevScrollTop;
         }
     };
 
@@ -223,6 +234,7 @@
                 const res = await fetch('/api/logs/clear', { method: 'POST' });
                 const data = await res.json();
                 if (data && data.ok) {
+                    lastRenderSignature = '';
                     renderEntries([], metaEl ? metaEl.textContent.split(' · ')[1] || '' : '', true);
                     if (window.showToast) window.showToast('Журнал логов очищен', 'success');
                 }

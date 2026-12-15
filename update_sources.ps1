@@ -44,13 +44,38 @@ function Stop-ManagerProcesses {
     }
 }
 
+function Invoke-GitLogged {
+    param([string[]]$GitArgs)
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & git @GitArgs 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+    foreach ($item in $output) {
+        $text = if ($item -is [System.Management.Automation.ErrorRecord]) {
+            $item.ToString()
+        } else {
+            "$item"
+        }
+        if ($text) {
+            Write-ScriptLog $text
+        }
+    }
+    if ($code -ne 0) {
+        throw "git $($GitArgs -join ' ') failed with exit code $code"
+    }
+}
+
 try {
     if ((Test-Path (Join-Path $TargetDir ".git")) -and (Get-Command git -ErrorAction SilentlyContinue)) {
         Write-ScriptLog "[..] Detected Git repository. Updating via git fetch & reset..."
         Push-Location $TargetDir
         try {
-            git fetch origin $Branch 2>&1 | ForEach-Object { Write-ScriptLog "$_" }
-            git reset --hard "origin/$Branch" 2>&1 | ForEach-Object { Write-ScriptLog "$_" }
+            Invoke-GitLogged @('fetch', 'origin', $Branch)
+            Invoke-GitLogged @('reset', '--hard', "origin/$Branch")
             Write-ScriptLog "[OK] Git repository reset to origin/$Branch."
         } finally {
             Pop-Location

@@ -4,6 +4,7 @@
 import io
 import json
 import os
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -115,6 +116,18 @@ class TestRoutingLogsApi(unittest.TestCase):
             after_err = json.loads(resp.read().decode("utf-8"))
         sources = {item["source"] for item in after_err["logs"]}
         self.assertTrue("deploy" in sources or "server" in sources, msg=f"Expected deploy/server log, got: {after_err}")
+
+    def test_xui_log_file_env_override_isolates_main_log_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            custom_log = os.path.join(tmp, "isolated", "app.log")
+            env = {**os.environ, "XUI_LOG_FILE": custom_log}
+            out = subprocess.check_output(
+                [sys.executable, "-c", "import main; print(main.LOG_FILE)"],
+                cwd=REPO_ROOT,
+                env=env,
+                text=True,
+            ).strip()
+            self.assertEqual(os.path.abspath(out), os.path.abspath(custom_log))
 
 
 if __name__ == "__main__":

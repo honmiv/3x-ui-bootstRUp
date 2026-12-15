@@ -26,12 +26,16 @@ def run_single_test(test_path: str):
     test_name = os.path.basename(test_path)
     start_time = time.time()
 
+    env = os.environ.copy()
+    env.setdefault("XUI_LOG_FILE", os.path.join(REPO_ROOT, "tests", ".cache", "unit_logs", f"{test_name}.log"))
+
     proc = subprocess.run(
         [PYTHON_BIN, test_path],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        cwd=REPO_ROOT
+        cwd=REPO_ROOT,
+        env=env,
     )
     duration = time.time() - start_time
     return {

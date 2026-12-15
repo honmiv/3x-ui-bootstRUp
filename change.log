@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-15 #4]
+- Исправление ошибки `The system cannot find the path specified.` / `Permission denied (publickey,password)` при SSH-подключении по паролю на Windows:
+  - Временный `.bat` для `SSH_ASKPASS` в `core/ssh_client.py` теперь записывается строго в 7-bit ASCII и получает путь к Python через UTF-16 переменную окружения `SSH_ASKPASS_PY` (устраняет конфликт кодировок `cp1251`/`cp866` в `cmd.exe` при кириллице в пути к проекту/профилю)
+  - Путь к временным файлам `.bat` и `.key` на Windows преобразуется в короткий формат 8.3 (`GetShortPathNameW`) с резервным каталогом `%SystemRoot%\Temp` при пробелах или кириллице в `%TEMP%`
+  - Для нативного Windows OpenSSH передаётся `UserKnownHostsFile=NUL` вместо `/dev/null` (с сохранением `/dev/null` для Git/MSYS `ssh` и POSIX)
+
 ## [2026-12-15 #3]
 - Исправление залипания плашки «Доступна новая версия скриптов» сразу после обновления / `git push`:
   - Короткий TTL кэша (`10` сек вместо `300` сек) при `update_available: true` и заголовки `Cache-Control: no-cache` при скачивании архива GitHub, чтобы временный лаг CDN не застревал в кэше на 5 минут

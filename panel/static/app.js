@@ -1405,6 +1405,7 @@ const btnUpdateSources = document.getElementById('btnUpdateSources');
                 }
 
                 showAlert('Процесс обновления запущен! Сервер сейчас перезапустится. Страница автоматически обновится через несколько секунд.', 'Обновление деплоера', 'success');
+                try { sessionStorage.setItem('force_update_check', '1'); } catch (_) {}
 
                 let attempts = 0;
                 const pollInterval = setInterval(async () => {
@@ -1548,7 +1549,14 @@ const btnUpdateSources = document.getElementById('btnUpdateSources');
 
     const checkForUpdates = async () => {
         try {
-            const res = await fetch('/api/update_check', { cache: 'no-store' });
+            let url = '/api/update_check';
+            try {
+                if (sessionStorage.getItem('force_update_check') === '1') {
+                    sessionStorage.removeItem('force_update_check');
+                    url = '/api/update_check?force=1';
+                }
+            } catch (_) {}
+            const res = await fetch(url, { cache: 'no-store' });
             if (!res.ok) return;
             const data = await res.json();
             if (!data) return;

@@ -93,6 +93,7 @@ UPDATE_CHECK_URL = os.environ.get(
 )
 UPDATE_CACHE: Dict[str, Any] = {"data": None, "ts": 0.0, "err": None, "err_ts": 0.0}
 UPDATE_CACHE_TTL = 300
+UPDATE_AVAILABLE_CACHE_TTL = 10
 UPDATE_ERR_TTL = 60
 EXCLUDED_DIRS = {".git", "__pycache__", ".python_env", "backups_panel", "backups_sub_server", "working", "backup", "logs", ".cache", ".pytest_cache"}
 
@@ -170,7 +171,10 @@ def _parse_remote_tar(data: bytes) -> Tuple[Dict[str, bytes], Dict[str, str]]:
 
 
 def _extract_remote_archive() -> Tuple[Dict[str, bytes], Dict[str, str]]:
-    req = urllib.request.Request(UPDATE_CHECK_URL, headers={"User-Agent": XUI_UA})
+    req = urllib.request.Request(
+        UPDATE_CHECK_URL,
+        headers={"User-Agent": XUI_UA, "Cache-Control": "no-cache", "Pragma": "no-cache"},
+    )
     with urllib.request.urlopen(req, timeout=8) as resp:
         data = resp.read()
     return _parse_remote_tar(data)
@@ -260,8 +264,10 @@ def _parse_remote_html(remote: Dict[str, bytes], filename: str) -> str:
 def check_for_update(force: bool = False) -> Dict[str, Any]:
     now = time.time()
     with CACHE_LOCK:
-        if not force and UPDATE_CACHE["data"] is not None and now - UPDATE_CACHE["ts"] < UPDATE_CACHE_TTL:
-            return dict(UPDATE_CACHE["data"])
+        cached = UPDATE_CACHE["data"]
+        ttl = UPDATE_AVAILABLE_CACHE_TTL if (cached and cached.get("update_available")) else UPDATE_CACHE_TTL
+        if not force and cached is not None and now - UPDATE_CACHE["ts"] < ttl:
+            return dict(cached)
         if not force and UPDATE_CACHE["err"] is not None and now - UPDATE_CACHE["err_ts"] < UPDATE_ERR_TTL:
             return {"update_available": False, "error": UPDATE_CACHE["err"]}
 
